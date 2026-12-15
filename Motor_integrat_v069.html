@@ -2266,23 +2266,10 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
       </div>
 
       <form class="paso-form">
-
-        <!-- v069: RESERVA DE GESTIÓ (només subministrament) -->
-        <div class="form-group" id="reservaGestioGroup" style="display: none; background-color: #fff8e1; border-left: 4px solid #f9a825; padding: 12px; border-radius: 4px;">
-          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-            <input type="checkbox" id="reservaGestio" name="reservaGestio" value="si" onchange="aplicarReservaGestioInici()">
-            <span><strong>Reserva de gestió</strong></span>
-          </label>
-          <p class="hint">Marca-ho si el subministrament es tramita com a reserva de gestió. Només caldrà indicar l'import.</p>
-          <div id="reservaGestioCamps" style="display: none; margin-top: 10px;">
-            <label for="importReservaGestio">Import de la reserva de gestió (€) *</label>
-            <input type="number" id="importReservaGestio" name="importReservaGestio" step="0.01" min="0.01" placeholder="Import (€)">
-          </div>
-        </div>
-
-        <!-- BIFURCACIÓ 1: ¿Es RAE? -->
+        
+        <!-- BIFURCACIÓ 1: És RAE? -->
         <div class="form-group bifurcacion-principal">
-          <label>¿Es un contracte de RAE? *</label>
+          <label>És un contracte de RAE? *</label>
           <div class="radio-group">
             <label class="radio-option">
               <input type="radio" name="esRAE" value="si" onchange="bifurcacionRAEInici(this.value)">
@@ -2293,6 +2280,15 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
               <span>No</span>
             </label>
           </div>
+        </div>
+
+        <!-- v069: RESERVA DE GESTIÓ (només subministrament) -->
+        <div class="form-group" id="reservaGestioGroup" style="display: none;">
+          <label class="radio-option" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="reservaGestio" name="reservaGestio" value="si" onchange="aplicarReservaGestioInici()">
+            <span><strong>Reserva de gestió</strong></span>
+          </label>
+          <p class="hint">Si es marca, no cal desglossar l'import per línies: només s'indica l'import base. La resta del procediment és igual.</p>
         </div>
 
         <!-- BRANCA A: SI RAE = SÍ -->
@@ -2413,7 +2409,7 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
           <!-- BIFURCACIÓ 1.1: Import < 5000€? -->
           <div id="bifurcacio1_1" style="display: block;">
             <div class="form-group bifurcacion-secundaria">
-              <label>¿Pagament Menor o Contracte Menor? *</label>
+              <label>Pagament Menor o Contracte Menor? *</label>
               <p class="hint" style="color: rgb(49, 116, 57);">✅ L'import és ≤ €5.000,00. Pots elegir entre Pagament Menor o Contracte Menor.</p>
               <div class="radio-group">
                 <label class="radio-option">
@@ -2631,8 +2627,7 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
       <!-- BOTONES DE NAVEGACIÓ -->
       <div class="paso-buttons">
         <button class="btn btn-secondary" onclick="goToStepInici(1)">← Anterior</button>
-        <button class="btn btn-primary" id="btnSegueixPas2" onclick="goToStepInici(3)">Segueix →</button>
-        <button class="btn btn-primary" id="btnFinalitzaReservaGestio" onclick="finalitzarReservaGestioInici()" style="display: none;">Finalitza</button>
+        <button class="btn btn-primary" onclick="goToStepInici(3)">Segueix →</button>
       </div>
     </div>
 
@@ -2900,7 +2895,7 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
         <!-- Sempre -->
         <div class="revision-grid">
           <div class="revision-item">
-            <label>¿Es RAE?:</label>
+            <label>És RAE?:</label>
             <span id="rev-esRAE">Sí</span>
           </div>
           <div class="revision-item">
@@ -2969,7 +2964,7 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
               <div id="rev-anualitats">-</div>
             </div>
             <div class="revision-item">
-              <label>¿És Anticipat?:</label>
+              <label>És Anticipat?:</label>
               <span id="rev-anticipat">No</span>
             </div>
             <div class="revision-item">
@@ -4279,12 +4274,6 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
       return;
     }
 
-    // v069: amb reserva de gestió no es passa al Pas 3 (només import + Finalitza)
-    if (currentStepInici === 2 && step > 2 && document.getElementById('reservaGestio')?.checked) {
-      finalitzarReservaGestioInici();
-      return;
-    }
-
     // Validar paso actual antes de ir al siguiente
     if (step > currentStepInici) {
       if (!validateCurrentStepInici()) {
@@ -4532,7 +4521,15 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
   // BIFURCACIÓN RAE
   // ============================================================
   // v069: RESERVA DE GESTIÓ (només per a SUBMINISTRAMENT)
+  // Només substitueix la taula de línies per un import únic; la resta del
+  // flux (propostes, revisió, adjudicació) és igual. A l'adjudicació, el
+  // document específic encara no està definit i es mostra un avís.
   // ============================================================
+  function esReservaGestioInici() {
+    const naturalesa = document.querySelector('input[name="naturalesa"]:checked')?.value || '';
+    return naturalesa === 'SUBMINISTRAMENT' && !!document.getElementById('reservaGestio')?.checked;
+  }
+
   function actualitzarReservaGestioVisibilitatInici() {
     const grup = document.getElementById('reservaGestioGroup');
     const chk = document.getElementById('reservaGestio');
@@ -4545,47 +4542,10 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
   }
 
   function aplicarReservaGestioInici() {
-    const actiu = !!document.getElementById('reservaGestio')?.checked;
-    const camps = document.getElementById('reservaGestioCamps');
-    if (camps) camps.style.display = actiu ? 'block' : 'none';
-    const importInput = document.getElementById('importReservaGestio');
-    if (importInput) importInput.required = actiu;
-
-    // Amb reserva de gestió s'amaga la resta del Pas 2 (RAE, imports, procediment...)
-    const bifRAE = document.querySelector('#paso-2 .bifurcacion-principal');
-    const brancaRAE = document.getElementById('brancaRAE');
-    const brancaNoRAE = document.getElementById('brancaNoRAE');
-    const esRAE = document.querySelector('input[name="esRAE"]:checked')?.value || '';
-    if (bifRAE) bifRAE.style.display = actiu ? 'none' : '';
-    if (brancaRAE) brancaRAE.style.display = actiu ? 'none' : (esRAE === 'si' ? 'block' : 'none');
-    if (brancaNoRAE) brancaNoRAE.style.display = actiu ? 'none' : (esRAE === 'si' ? 'none' : 'block');
-
-    const btnSeg = document.getElementById('btnSegueixPas2');
-    const btnFin = document.getElementById('btnFinalitzaReservaGestio');
-    if (btnSeg) btnSeg.style.display = actiu ? 'none' : '';
-    if (btnFin) btnFin.style.display = actiu ? '' : 'none';
-
-    if (window.formDataInici?.paso2) {
-      formDataInici.paso2.reservaGestio = actiu ? 'si' : '';
-      if (!actiu) formDataInici.paso2.importReservaGestio = '';
-    }
-  }
-
-  function finalitzarReservaGestioInici() {
-    const importInput = document.getElementById('importReservaGestio');
-    const valor = parseFloat(importInput?.value);
-    if (!(valor > 0)) {
-      alert("❌ Cal indicar l'import de la reserva de gestió.");
-      importInput?.focus();
-      return;
-    }
-    if (window.formDataInici?.paso2) {
-      formDataInici.paso2.reservaGestio = 'si';
-      formDataInici.paso2.importReservaGestio = valor.toFixed(2);
-      sessionStorage.setItem('contractacioFormData', JSON.stringify(formDataInici));
-    }
-    // [PENDENT] El document específic de la reserva de gestió encara no està definit
-    alert('⚠️ Document pendent de definir.\n\nLa reserva de gestió (subministrament) genera un document específic que encara no s\'ha creat.');
+    const actiu = esReservaGestioInici();
+    if (window.formDataInici?.paso2) formDataInici.paso2.reservaGestio = actiu ? 'si' : '';
+    // Taula de línies ↔ import únic
+    if (typeof actualizarTaulaLiniesInici === 'function') actualizarTaulaLiniesInici();
   }
 
   document.querySelectorAll('input[name="naturalesa"]').forEach(radio => {
@@ -4660,7 +4620,8 @@ window.escXML = function (s) { return String(s ?? '').replace(/[&<>"']/g, functi
     const naturalesa = document.querySelector('input[name="naturalesa"]:checked')?.value || '';
     const esRAE = document.querySelector('input[name="esRAE"]:checked')?.value || '';
     
-    const mostrarTaula = (naturalesa === 'OBRA' || naturalesa === 'SUBMINISTRAMENT');
+    const reservaGestio = (typeof esReservaGestioInici === 'function') && esReservaGestioInici();
+    const mostrarTaula = (naturalesa === 'OBRA' || naturalesa === 'SUBMINISTRAMENT') && !reservaGestio;
     
     if (esRAE === 'si') {
       // Branch RAE
@@ -6949,6 +6910,8 @@ Atentament,`;
    */
   function obtenerLiniesPressupostaries(esRAE) {
     try {
+      // v069: amb reserva de gestió l'import és únic, sense desglossament per línies
+      if (typeof esReservaGestioInici === 'function' && esReservaGestioInici()) return [];
       const tableId = esRAE === 'si' ? 'taulaLiniesRAE' : 'taulaLiniesNoRAE';
       const tableBody = document.getElementById(tableId);
       
@@ -7126,6 +7089,7 @@ Atentament,`;
             ? (formDataInici.paso2?.ivaSelect || 21)
             : (formDataInici.paso2?.ivaSelect_NoRAE || 21),
           esRAE: esRAE === 'si' ? true : false,
+          reservaGestio: formDataInici.paso2?.reservaGestio === 'si',
           tipoContracte: esRAE === 'si'
             ? (formDataInici.paso2?.tipusContracteRAE === 'pagament' ? 'Pagament Menor' : 'Contracte Menor')
             : (formDataInici.paso2?.procedimentSeleccionat_NoRAE || ''),
@@ -7454,6 +7418,7 @@ Atentament,`;
           ? (formDataInici.paso2?.ivaSelect || 21)
           : (formDataInici.paso2?.ivaSelect_NoRAE || 21),
         esRAE: esRAE === 'si' ? true : false,
+        reservaGestio: formDataInici.paso2?.reservaGestio === 'si',
         tipoContracte: esRAE === 'si'
           ? (formDataInici.paso2?.tipusContracteRAE === 'pagament' ? 'Pagament Menor' : 'Contracte Menor')
           : (formDataInici.paso2?.procedimentSeleccionat_NoRAE || ''),
@@ -11760,7 +11725,13 @@ async function crearIFinalitzar() {
     // Generar DOCX amb template real + 45 placeholders (async)
     console.log('⏳ Generant DOCX (template real)...');
     let docxUrl;
-    try {
+    const esReservaGestioAdj = contracteActualitzat.inici?.reservaGestio === true
+                               || contracteActualitzat.inici?.reservaGestio === 'si';
+    if (esReservaGestioAdj) {
+      // [PENDENT] Document específic de la reserva de gestió encara no definit
+      alert('⚠️ Document pendent de definir.\n\nAquest contracte és una reserva de gestió: el document específic encara no s\'ha creat. Es descarregarà igualment el JSON del contracte adjudicat.');
+      docxUrl = null;
+    } else try {
       docxUrl = await generarDocxAdjudicacio(contracteActualitzat, empresaGuanyadora, nifGuanyadora, importGuanyadora);
       console.log('✅ DOCX generat:', docxUrl);
     } catch (error) {
